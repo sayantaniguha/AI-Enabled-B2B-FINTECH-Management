@@ -105,3 +105,49 @@ jobs:
       - name: Stop services
         if: always()
         run: docker compose down -v
+
+  demo:
+    name: Live demo images (free-tier limits)
+    runs-on: ubuntu-latest
+    env:
+      ORIGIN: https://sayantaniguha-invoices.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build demo API image
+        run: bash .github/scripts/run-annotated.sh "demo api image build failed" docker build --progress plain -f deploy/demo-api.Dockerfile -t demo-api .
+      - name: Build prediction API image
+        run: bash .github/scripts/run-annotated.sh "ml image build failed" docker build --progress plain -t demo-ml server/Flask
+      - name: Start both with Render's free-tier limits (512 MB memory, 0.1 CPU)
+        run: |
+          echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+          docker run -d --name api --memory=512m --cpus=0.1 -e PORT=8080 -e CORS_ALLOWED_ORIGINS="$ORIGIN" -p 8080:8080 demo-api
+          docker run -d --name ml --memory=512m --cpus=0.1 -e PORT=5000 -e WEB_CONCURRENCY=1 -e ALLOWED_ORIGINS="$ORIGIN" -p 5000:5000 demo-ml
+      - name: Wait until both are ready
+        run: |
+          for i in $(seq 1 120); do
+            api=$(curl -fs -X POST http://localhost:8080/hrc/api/CountServlet || true)
+            ml=$(curl -fs http://localhost:5000/health | grep -c '"status":"ok"' || true)
+            if [ "$api" = "48839" ] && [ "$ml" = "1" ]; then
+              echo "::notice title=Demo startup time::Both services ready $(( $(date +%s) - STARTED ))s after start (0.1 CPU, 512 MB)"
+              exit 0
+            fi
+            sleep 5
+          done
+          bash .github/scripts/run-annotated.sh "demo services did not become ready" \
+            sh -c 'docker inspect -f "api OOMKilled={{.State.OOMKilled}} ml OOMKilled={{.State.OOMKilled}}" api ml; docker logs --tail 15 api; docker logs --tail 10 ml; exit 1'
+      - name: Smoke-test the demo the way the hosted dashboard calls it
+        run: |
+          set -e
+          # CORS: the API must allow the dashboard's Render address
+          curl -fsi -X POST -H "Origin: $ORIGIN" http://localhost:8080/hrc/api/CountServlet | grep -qi "access-control-allow-origin: $ORIGIN"
+          curl -fs -X POST -d "limit=5&cust_number=CCU" http://localhost:8080/hrc/api/load | grep -q '"code":0'
+          curl -fs -X POST http://localhost:5000/predict -H "Content-Type: application/json" -H "Origin: $ORIGIN" \
+            -d '{"sl_no":4,"business_code":"CA02","cust_number":"0140105686","cust_payment_terms":"CA10","invoice_currency":"CAD","total_open_amount":3299.7,"posting_date":"2020-03-30","baseline_create_date":"2020-03-31","due_in_date":"2020-04-10"}' \
+            | grep -q '"predicted_payment_date":"2020-04-16"'
+          curl -fs -X POST -d "sl_no=4&aging_bucket=1-15&predicted=2020-04-16" http://localhost:8080/hrc/api/Predict | grep -q '"code":0'
+      - name: Report memory use
+        if: always()
+        run: echo "::notice title=Demo memory use::$(docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' api ml | tr '\n' ';')"
+      - name: Stop
+        if: always()
+        run: docker rm -f api ml

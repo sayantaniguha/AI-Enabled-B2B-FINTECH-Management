@@ -1,5 +1,8 @@
-# Only the database image builds from the repository root; it needs just these files.
+# Images that build from the repository root (the MySQL image and the demo API
+# image) only need these files.
 *
 !ML Model/dataset.csv
 !server/database/build_seed.py
 !server/database/schema.sql
+!server/Servlet/hrc/pom.xml
+!server/Servlet/hrc/src/**

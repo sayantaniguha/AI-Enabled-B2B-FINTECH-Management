@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
+import { SLOW_LOAD_MS } from "../views/InvoiceDashboard";
 
 const date = (year, month, day) => ({ year, month, day });
 
@@ -186,4 +187,22 @@ describe("Invoice dashboard", () => {
     expect(localStorage.getItem("colorMode")).toBe("light");
     expect(screen.getByRole("button", { name: "Switch to dark mode" })).toBeInTheDocument();
   });
+
+  it("explains a slow first load (a sleeping demo server) and clears the note once data arrives", async () => {
+    let answer;
+    mockBackend({
+      "/hrc/api/load": (_body, reply) =>
+        new Promise((resolve) => {
+          answer = () => resolve(reply(200, { code: 0, count: 2, data: ROWS }));
+        }),
+    });
+    render(<App />);
+
+    expect(screen.queryByText(/takes about a minute to wake up/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/takes about a minute to wake up/, {}, { timeout: SLOW_LOAD_MS + 2000 })).toBeInTheDocument();
+
+    answer();
+    await screen.findByText("WAL-MAR corp");
+    expect(screen.queryByText(/takes about a minute to wake up/)).not.toBeInTheDocument();
+  }, SLOW_LOAD_MS + 6000);
 });

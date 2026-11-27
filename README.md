@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/sayantaniguha/AI-Enabled-B2B-FINTECH-Management/actions/workflows/ci.yml/badge.svg)](https://github.com/sayantaniguha/AI-Enabled-B2B-FINTECH-Management/actions/workflows/ci.yml)
 
-
 ---
 ## 📇 Description
 
@@ -32,8 +31,7 @@ A few terms used throughout this project:
 ## ❓ Problem Statement
 
 - In an ideal world, the buyer business pays back within the agreed time (the **payment term**). In the real world, buyers often don't pay within that time frame, and this is where the **Accounts Receivable department** comes into the picture.
-- Every business has a dedicated Accounts Receivable department to collect and track payment of invoices.
-- Its Accounts Receivable team is responsible for:
+- Every business has a dedicated Accounts Receivable team that collects and tracks invoice payments. It is responsible for:
     - Collecting payments from customers for their past-due invoices.
     - Sending reminders and follow-ups to customers for payments to be made.
     - Looking after the entire process of getting the cash inflow.
@@ -55,24 +53,20 @@ flowchart LR
 
 ### How it works
 
-**Getting the model ready (done once, or whenever you retrain):**
-
-1. The Jupyter notebook cleans the 50,000-invoice dataset, learns from the 39,158 invoices that have already been paid, and checks its accuracy on invoices it has never seen.
-2. It saves the trained model, together with every customer's payment history, to `server/Flask/model/payment_delay_model.joblib`.
-3. The Flask API loads that file when it starts.
+**Before the app runs:** the Jupyter notebook trains the model on past invoices and saves it, together with every customer's payment history, to `server/Flask/model/payment_delay_model.joblib`. The Flask API loads that file when it starts (see [The Machine Learning Model](#-the-machine-learning-model)).
 
 **Using the app:**
 
 1. The dashboard asks the Servlet API for one page of invoices. The API reads them from MySQL and returns JSON.
 2. The user selects invoices and clicks **Predict**. The dashboard sends those invoice rows to the Flask API.
-3. The Flask API cleans each invoice and builds its features with the same code the notebook used (`server/Flask/features.py`). It looks up the customer's payment history, predicts the delay, and returns the predicted payment date (due date + predicted delay) and the aging bucket.
+3. The Flask API cleans each invoice and builds its features with the same code the notebook used ([`server/Flask/features.py`](server/Flask/features.py)), so training and the live app always prepare data identically. It looks up the customer's payment history, predicts the delay, and returns the predicted payment date (due date + predicted delay) and the aging bucket.
 4. The dashboard saves each prediction through the Servlet API, which stores it in MySQL, and the grid refreshes to show it.
 5. Adding, editing, deleting, searching and the analytics view all go through the Servlet API in the same way.
 
 ---
 ## :fire: Features
 
-- **Machine Learning model** that predicts the payment date and aging bucket of an invoice when it is created in the system (details in [The Machine Learning Model](#-the-machine-learning-model)).
+- **One-click predictions:** select invoices and get each one's predicted payment date and aging bucket.
 - **A Receivables Dashboard** to view the data in a grid, with dates and amounts formatted for reading.
 - **ADD, EDIT and DELETE** functionality, with validation in both the browser and the server and a confirmation step before deleting (deleted invoices are hidden, not erased).
 - **Easy navigation** through server-side pagination, with a choice of 10, 25 or 50 rows per page.
@@ -115,11 +109,11 @@ flowchart LR
 
 ### Testing
 
-- **JUnit 5** with embedded Tomcat and an H2 database
+- **JUnit 5**
 - **pytest**
 - **Vitest** and **React Testing Library**
 - **ESLint**
-- **GitHub Actions** (runs every test, plus a Docker smoke test, on each push)
+- **GitHub Actions**
 
 ### Tools
 
@@ -127,8 +121,6 @@ flowchart LR
 - **Maven** (Java build)
 - **npm** (frontend build)
 - **Jupyter Notebook** or **VS Code**
-- **MySQL Workbench**, **SQLyog** or any other MySQL client
-- **Postman** or **curl** for trying the API
 - **Docker** and **Docker Compose**
 - **Git** and **GitHub**
 
@@ -190,8 +182,6 @@ How a customer paid before is by far the best guide to how they'll pay next.
 
 </details>
 
-The feature code lives in [`server/Flask/features.py`](server/Flask/features.py) and is shared by the notebook and the API, so the model sees identical features in training and in production.
-
 ---
 ## 🚀 Getting Started
 
@@ -205,7 +195,7 @@ docker compose up --build
 
 Then open **http://localhost:3000**. The first start takes a minute or two while MySQL loads the 48,839 invoices; after that, data is kept between restarts. Stop with `Ctrl+C`, or run `docker compose down -v` to also delete the database and start fresh next time.
 
-In this setup the dashboard reaches both APIs through its own address (`/hrc` for the servlet API, `/ml` for the model), so everything works from the single port 3000. The APIs are also published directly on ports 8080 and 5000.
+The servlet API and the prediction API are also available directly on ports 8080 and 5000.
 
 ### Without Docker
 
@@ -272,6 +262,18 @@ Data in the quick-start database is lost when the API stops.
 
 4. Start the Flask API and the dashboard as in the quick start. If either API runs somewhere else, set `VITE_API_URL` and `VITE_PREDICT_URL` in `client/.env.local` (see [`client/.env.example`](client/.env.example)). The Flask API reads `ALLOWED_ORIGINS`, `HOST` and `PORT` from the environment.
 
+### Deploy your own live demo (Render, free)
+
+[`render.yaml`](render.yaml) describes three free services: the dashboard (a static site), the servlet API and the prediction API. The demo API needs no MySQL: on every start it loads the 48,839 invoices into an in-memory database ([`deploy/demo-api.Dockerfile`](deploy/demo-api.Dockerfile)), so visitors' changes reset whenever it restarts.
+
+1. Sign in at [render.com](https://render.com) with your GitHub account.
+2. Choose **New → Blueprint**, pick this repository, and click **Deploy Blueprint**.
+3. When all three services are live, open the dashboard's URL.
+
+If Render adds a suffix to a service's URL because the name is taken, update the four URLs in `render.yaml` to match and push. Render redeploys automatically after every push whose tests pass.
+
+Free services sleep after 15 minutes without visits, so the first visit after a quiet spell takes about a minute while the servers wake up; the dashboard says so while it waits.
+
 ### Retrain the model
 
 Open [`ML Model/prediction.ipynb`](ML%20Model/prediction.ipynb) (VS Code, or `pip install jupyterlab` then `jupyter lab`) and run all cells, which takes about 3–4 minutes. It writes the model to `server/Flask/model/payment_delay_model.joblib` and predictions for the open invoices to `ML Model/output.csv`. Restart the Flask API to pick up the new model.
@@ -305,10 +307,10 @@ Errors come back as `{"code": n, "message": "..."}` with HTTP 400 (bad input), 4
 ---
 ## 🧪 Tests
 
-GitHub Actions runs all of these automatically on every push (see the badge at the top). It also builds the Docker images, starts the whole stack and checks that the dashboard, the servlet API and the prediction API respond.
+GitHub Actions runs all of these automatically on every push (see the badge at the top). It also builds the Docker images, starts the whole stack and checks that the dashboard, the servlet API and the prediction API respond, and runs the live-demo images within the free host's memory and CPU limits.
 
 ```bash
-# in server/Servlet/hrc: 16 end-to-end API tests (HTTP → servlet → database)
+# in server/Servlet/hrc: 17 end-to-end API tests (HTTP → servlet → database)
 mvn test
 
 # in server/Flask: 10 prediction API tests, including a check that the API's
@@ -316,7 +318,7 @@ mvn test
 pip install -r requirements-dev.txt
 pytest
 
-# in client: 20 tests (API client, formatting, dashboard flows) and lint
+# in client: 21 tests (API client, formatting, dashboard flows) and lint
 npm test
 npm run lint
 ```
@@ -339,6 +341,7 @@ server/
 client/                   React dashboard (Vite), with its Docker image and nginx config
 docs/images/              screenshots and charts used in this README
 compose.yaml              runs the whole stack with Docker
+render.yaml, deploy/      live demo on Render
 .github/workflows/ci.yml  automatic tests on every push
 ```
 

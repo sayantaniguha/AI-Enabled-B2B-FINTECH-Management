@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   Badge,
   Box,
   Button,
@@ -31,6 +32,9 @@ import AnalyticsDialog from "../components/AnalyticsDialog";
 
 const INITIAL_QUERY = { page: 0, pageSize: PAGE_SIZES[0], orderBy: "sl_no", desc: false, filters: EMPTY_FILTERS };
 
+// After this long, explain that a sleeping server may be starting up
+export const SLOW_LOAD_MS = 4000;
+
 const FILTER_LABELS = {
   doc_id: "Document id",
   invoice_id: "Invoice id",
@@ -49,6 +53,18 @@ export default function InvoiceDashboard() {
   const [customerInput, setCustomerInput] = useState("");
   const [dialog, setDialog] = useState(null);
   const [predicting, setPredicting] = useState(false);
+  const [slow, setSlow] = useState(false);
+
+  // Free hosting puts idle servers to sleep, and waking one takes about a minute.
+  // If loading drags on, say so instead of leaving visitors guessing.
+  useEffect(() => {
+    if (!loading) {
+      setSlow(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setSlow(true), SLOW_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
   const updateQuery = useCallback((changes) => setQuery((q) => ({ ...q, ...changes })), []);
@@ -220,6 +236,13 @@ export default function InvoiceDashboard() {
             />
           ))}
         </Box>
+      )}
+
+      {loading && slow && (
+        <Alert severity="info" sx={{ mb: 1 }}>
+          Still loading… If you're using the live demo, its free server sleeps when nobody is using it and takes
+          about a minute to wake up. Thanks for waiting!
+        </Alert>
       )}
 
       <InvoiceTable

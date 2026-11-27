@@ -1,0 +1,59 @@
+# Live demo on Render's free tier (https://render.com/docs/blueprint-spec).
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repository.
+#
+# Render gives each service the URL https://<name>.onrender.com. If a name is
+# already taken, Render adds a suffix: then update the four URLs below to match.
+#
+# Free web services sleep after 15 minutes without visits; the first request
+# after that wakes them, which takes about a minute. The dashboard never sleeps.
+
+services:
+  # Java Servlet API, with the invoices in an in-memory database (reset on restart)
+  - type: web
+    name: sayantaniguha-invoices-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/demo-api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /hrc/api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://sayantaniguha-invoices.onrender.com
+
+  # Flask prediction API
+  - type: web
+    name: sayantaniguha-invoices-ml
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/Flask/Dockerfile
+    dockerContext: ./server/Flask
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "5000"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: https://sayantaniguha-invoices.onrender.com
+
+  # React dashboard, served as a static site
+  - type: web
+    name: sayantaniguha-invoices
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://sayantaniguha-invoices-api.onrender.com/hrc
+      - key: VITE_PREDICT_URL
+        value: https://sayantaniguha-invoices-ml.onrender.com
