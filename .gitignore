@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+client/build/
+
+# Java / Maven build output
+target/
+*.class
+
+# Generated data
+server/database/seed.sql
+
+# Local config and secrets
+.env
+*.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

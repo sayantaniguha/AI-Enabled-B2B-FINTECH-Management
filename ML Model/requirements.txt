@@ -1,0 +1,7 @@
+# Dependencies for prediction.ipynb (Python 3.11+).
+# Open the notebook in VS Code, or `pip install jupyterlab` and run `jupyter lab`.
+-r ../server/Flask/requirements.txt
+ipykernel==7.4.0
+matplotlib==3.11.2
+seaborn==0.13.2
+xgboost==3.4.1

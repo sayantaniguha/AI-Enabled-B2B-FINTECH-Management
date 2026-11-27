@@ -1,0 +1,337 @@
+# 🌐 AI-Enabled FinTech B2B Invoice Management Application
+
+
+---
+## 📇 Description
+
+An AI-enabled FinTech B2B Invoice Management System, integrated with Machine Learning, React and Java (JDBC) Servlets. It has four parts that work together:
+
+- **A Machine Learning model** (Python, scikit-learn) that predicts when each invoice will actually be paid.
+- **A Flask service** that serves the model to the app.
+- **A Java Servlet REST API** (JDBC with MySQL) that stores and serves the invoices.
+- **A React dashboard** where an accounts-receivable team views, searches, edits and analyses invoices, and runs predictions.
+
+---
+## 🗒️ Introduction to B2B Operations
+
+The B2B (business-to-business) world works differently from the B2C (business-to-consumer) or C2C (consumer-to-consumer) world: businesses work with other businesses **on credit**. When a buyer business orders goods from a seller business, the seller issues an **invoice**. The invoice describes the goods purchased and says **when it should be paid**. The money the seller is owed is known in accounting as **Accounts Receivable**.
+
+A few terms used throughout this project:
+
+| Term | Meaning |
+|---|---|
+| **Payment terms** | The agreed time the buyer has to pay, stored as a code such as `NAH4` |
+| **Due date** | The last day to pay without being late (`due_in_date`) |
+| **Clear date** | The date the invoice was actually paid (`clear_date`). Empty while the invoice is still unpaid |
+| **Delay** | Clear date minus due date: positive means paid late, negative means paid early |
+| **Aging bucket** | A group based on how late an invoice is: *On time*, *1-15*, *16-30*, *31-45*, *46-60* or *Greater than 60* days late |
+
+---
+## ❓ Problem Statement
+
+- In an ideal world, the buyer business pays back within the agreed time (the **payment term**). In the real world, buyers often don't pay within that time frame, and this is where the **Accounts Receivable department** comes into the picture.
+- Every business has a dedicated Accounts Receivable department to collect and track payment of invoices.
+- Its Accounts Receivable team is responsible for:
+    - Collecting payments from customers for their past-due invoices.
+    - Sending reminders and follow-ups to customers for payments to be made.
+    - Looking after the entire process of getting the cash inflow.
+    - Helping the company get paid for the products and services it supplied.
+- **Goal 1:** build a Machine Learning model that predicts the payment date of an invoice when it is created in the system, and from it the invoice's aging bucket, so the team knows early which invoices to chase.
+- **Goal 2:** build a full-stack Invoice Management Application where the team can view, search, add, edit, delete and analyse invoices, and get predictions with one click.
+
+---
+## 📊 Diagram
+
+```mermaid
+flowchart LR
+    UI["React dashboard<br/>(Vite, MUI)"] -- "form POST /hrc/api/*" --> API["Java Servlet API<br/>(Tomcat 10.1+)"]
+    API -- "JDBC via HikariCP" --> DB[("MySQL 8")]
+    UI -- "JSON POST /predict" --> ML["Flask prediction API"]
+    ML -. "loads" .-> MODEL[["payment_delay_model.joblib"]]
+    NB["Jupyter notebook"] -. "trains" .-> MODEL
+```
+
+### How it works
+
+**Getting the model ready (done once, or whenever you retrain):**
+
+1. The Jupyter notebook cleans the 50,000-invoice dataset, learns from the 39,158 invoices that have already been paid, and checks its accuracy on invoices it has never seen.
+2. It saves the trained model, together with every customer's payment history, to `server/Flask/model/payment_delay_model.joblib`.
+3. The Flask API loads that file when it starts.
+
+**Using the app:**
+
+1. The dashboard asks the Servlet API for one page of invoices. The API reads them from MySQL and returns JSON.
+2. The user selects invoices and clicks **Predict**. The dashboard sends those invoice rows to the Flask API.
+3. The Flask API cleans each invoice and builds its features with the same code the notebook used (`server/Flask/features.py`). It looks up the customer's payment history, predicts the delay, and returns the predicted payment date (due date + predicted delay) and the aging bucket.
+4. The dashboard saves each prediction through the Servlet API, which stores it in MySQL, and the grid refreshes to show it.
+5. Adding, editing, deleting, searching and the analytics view all go through the Servlet API in the same way.
+
+---
+## :fire: Features
+
+- **Machine Learning model** that predicts the payment date and aging bucket of an invoice when it is created in the system (details in [The Machine Learning Model](#-the-machine-learning-model)).
+- **A Receivables Dashboard** to view the data in a grid, with dates and amounts formatted for reading.
+- **ADD, EDIT and DELETE** functionality, with validation in both the browser and the server and a confirmation step before deleting (deleted invoices are hidden, not erased).
+- **Easy navigation** through server-side pagination, with a choice of 10, 25 or 50 rows per page.
+- **Sorting** on every column, a **customer search** box, and an **Advanced Search** (document id, invoice id, customer number, business year) with removable filter chips.
+- **Analytics View:** total open amount and number of customers per business code, and invoices per currency, filterable by clear, due and baseline date ranges.
+- **Light and dark mode**, layouts that work on a phone, and clear messages when a server can't be reached.
+
+---
+## :bulb: Technologies Used
+
+### Machine Learning
+
+- **Python**
+- **Pandas**
+- **NumPy**
+- **Matplotlib**
+- **Seaborn**
+- **Scikit-learn**
+- **XGBoost**
+- **Joblib** (saving the trained model)
+
+### Model Serving
+
+- **Flask**
+- **Flask-CORS**
+
+### Frontend
+
+- **React JS** (React 19)
+- **Material UI** (MUI 7)
+- **Vite**
+
+### Backend
+
+- **Java** (17 or newer)
+- **Jakarta Servlets**
+- **JDBC** (with the HikariCP connection pool)
+- **Gson**
+- **MySQL**
+
+### Testing
+
+- **JUnit 5** with embedded Tomcat and an H2 database
+- **Vitest** and **React Testing Library**
+- **ESLint**
+
+### Tools
+
+- **Apache Tomcat** (10.1 or newer)
+- **Maven** (Java build)
+- **npm** (frontend build)
+- **Jupyter Notebook** or **VS Code**
+- **MySQL Workbench**, **SQLyog** or any other MySQL client
+- **Postman** or **curl** for trying the API
+- **Git** and **GitHub**
+
+---
+## :iphone: Screenshots
+
+**Data Load**: the invoice grid, with 48,839 invoices loaded
+
+![Data Load](docs/images/dashboard.png)
+
+**Predictions**: after selecting two unpaid invoices and clicking Predict, their predicted payment date and aging bucket appear
+
+![Predictions](docs/images/predictions.png)
+
+**Data Add**: the form for adding an invoice; optional fields show their defaults
+
+![Data Add](docs/images/add-invoice.png)
+
+**Analytics View**
+
+![Analytics View](docs/images/analytics.png)
+
+**Light Mode**
+
+![Light Mode](docs/images/light-mode.png)
+
+---
+## 🧠 The Machine Learning Model
+
+The notebook ([`ML Model/prediction.ipynb`](ML%20Model/prediction.ipynb)) is written so that a beginner can follow it: every step has a plain-English explanation, and the code is commented line by line.
+
+**What it predicts:** for every invoice, `delay_days = clear_date - due_in_date`. It uses only information known when the invoice is created.
+
+**How it's built:**
+
+1. **Clean the data:** drop columns that carry no information, remove 1,161 duplicate rows, convert the three date formats into real dates, and convert CAD amounts to USD.
+2. **Split by time:** the model learns from the oldest 70% of paid invoices, is compared and tuned on the next 15%, and is tested once on the newest 15%. This mirrors real use: predicting new invoices from past ones.
+3. **Create features:** payment terms, business code, invoice amount, the gaps between the invoice's dates, calendar details, and the customer's own payment history (typical delay, share paid late, and so on). The customer history is calculated **from training data only**, out-of-fold, so the model never sees the answer it's meant to predict.
+4. **Compare models:** a simple baseline (the customer's average delay) against Ridge regression, random forest, histogram gradient boosting and XGBoost. Gradient boosting with an absolute-error loss won; that loss copes best with the long tail of very late payments.
+5. **Train the final model** on all paid invoices, predict the 9,681 open invoices (`ML Model/output.csv`), and save the model for the Flask API.
+
+**Results on the held-out test set** (invoices posted Dec 2019 – Feb 2020):
+
+| | Typical error (MAE) | R² |
+|---|---|---|
+| **Gradient boosting (deployed)** | **2.66 days** | 0.46 |
+| Baseline: customer's average delay | 3.55 days | 0.37 |
+
+79% of predictions are within 3 days of the real payment date and 93% within a week. The aging bucket is right 77% of the time.
+
+![Predicted vs actual delay, and aging-bucket accuracy](docs/images/model-evaluation.png)
+
+<details>
+<summary>Which features matter most</summary>
+
+![Permutation feature importance](docs/images/feature-importance.png)
+
+How a customer paid before is by far the best guide to how they'll pay next.
+
+</details>
+
+The feature code lives in [`server/Flask/features.py`](server/Flask/features.py) and is shared by the notebook and the API, so the model sees identical features in training and in production.
+
+---
+## 🚀 Getting Started
+
+You need **Python 3.11+**, **Node 20+**, **JDK 17+** and **Maven 3.9+**. The commands below run from the repository root unless a step says otherwise.
+
+### Quick start (no MySQL or Tomcat needed)
+
+This runs the API on embedded Tomcat with an in-memory database preloaded with the 48,839 invoices.
+
+1. **Python environment and seed data**
+
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+   pip install -r "ML Model/requirements.txt"
+   python server/database/build_seed.py "ML Model/dataset.csv" server/database/seed.sql
+   ```
+
+2. **Servlet API** on http://localhost:8080/hrc (keep this terminal open)
+
+   ```bash
+   cd server/Servlet/hrc
+   mvn test-compile exec:java "-Dseed.file=../../database/seed.sql"
+   ```
+
+3. **Prediction API** on http://127.0.0.1:5000 (new terminal, with the venv active)
+
+   ```bash
+   python server/Flask/app.py
+   ```
+
+4. **Dashboard** on http://localhost:3000 (new terminal)
+
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+
+Data in the quick-start database is lost when the API stops.
+
+### With MySQL and Tomcat
+
+1. Create the database and load the data:
+
+   ```bash
+   mysql -u root -p -e "CREATE DATABASE b2b_invoices CHARACTER SET utf8mb4"
+   mysql -u root -p b2b_invoices < server/database/schema.sql
+   mysql -u root -p b2b_invoices < server/database/seed.sql
+   ```
+
+   `schema.sql` drops and recreates the `invoice` table.
+
+2. Build the API with `mvn package` in `server/Servlet/hrc`, then copy `target/hrc.war` into the `webapps` folder of **Tomcat 10.1 or newer**.
+
+3. Give Tomcat the database settings as environment variables (for example in `bin/setenv.bat` or `bin/setenv.sh`):
+
+   | Variable | Default |
+   |---|---|
+   | `DB_URL` | `jdbc:mysql://localhost:3306/b2b_invoices` |
+   | `DB_USER` | `root` |
+   | `DB_PASSWORD` | *(empty)* |
+   | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` |
+
+4. Start the Flask API and the dashboard as in the quick start. If either API runs somewhere else, set `VITE_API_URL` and `VITE_PREDICT_URL` in `client/.env.local` (see [`client/.env.example`](client/.env.example)). The Flask API reads `ALLOWED_ORIGINS`, `HOST` and `PORT` from the environment.
+
+### Retrain the model
+
+Open [`ML Model/prediction.ipynb`](ML%20Model/prediction.ipynb) (VS Code, or `pip install jupyterlab` then `jupyter lab`) and run all cells, which takes about 3–4 minutes. It writes the model to `server/Flask/model/payment_delay_model.joblib` and predictions for the open invoices to `ML Model/output.csv`. Restart the Flask API to pick up the new model.
+
+---
+## 🔌 API Reference
+
+**Servlet API** (base `http://localhost:8080/hrc`, form-encoded requests, JSON responses). A landing page at `/hrc/` lists the same endpoints.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST api/load` | Page of invoices: `offset`, `limit`, `order_by_column`, `sort_desc`, plus filters `doc_id`, `cust_number`, `invoice_id`, `business_year` |
+| `POST api/CountServlet` | Total invoices matching the same filters |
+| `POST api/add` | Create an invoice |
+| `POST api/update` | Change `invoice_currency` and `cust_payment_terms` |
+| `POST api/delete` | Soft-delete one or more `sl_no` |
+| `POST api/Predict` | Save `predicted` date and `aging_bucket` |
+| `POST api/PieChart` | Invoice count per currency |
+| `POST Combined` | Customers and open amount per business code, with optional date ranges |
+| `GET api/health` | Service and database status |
+
+Errors come back as `{"code": n, "message": "..."}` with HTTP 400 (bad input), 409 (duplicate document id) or 500.
+
+**Prediction API** (base `http://127.0.0.1:5000`)
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /predict` | JSON invoice or list of invoices → `[{sl_no, predicted_payment_date, predicted_delay_days, aging_bucket}]` |
+| `GET /health` | Model name, test metrics and library versions |
+
+---
+## 🧪 Tests
+
+```bash
+# in server/Servlet/hrc: 16 end-to-end API tests (HTTP → servlet → database)
+mvn test
+
+# in client: 19 tests (API client, formatting, dashboard flows) and lint
+npm test
+npm run lint
+```
+
+The Java tests run the real webapp in embedded Tomcat against H2, covering every endpoint, input validation, SQL-injection attempts and CORS. To also check that the full seed file loads, run this in `server/Servlet/hrc`:
+
+```bash
+mvn test "-Dseed.file=../../database/seed.sql" -Dseed.rows=48839
+```
+
+---
+## 📁 Project Structure
+
+```
+ML Model/                 notebook, dataset (50,000 invoices), predictions for open invoices
+server/
+  Flask/                  prediction API, shared feature code, trained model
+  Servlet/hrc/            Java API (Maven): dao, model, servlet, web; tests and DevServer in src/test
+  database/               schema.sql and build_seed.py
+client/                   React dashboard (Vite)
+docs/images/              screenshots and charts used in this README
+```
+
+---
+## 🙏 Credit
+
+This project started from [Sagnik Ghosh's HighRadius internship project](https://github.com/sagnikghoshcr7/AI-Enabled-B2B-FINTECH-Management) (MIT licensed). The introduction and problem statement above follow his original README; every layer of the code has since been rebuilt, as listed below.
+
+---
+## 🔄 What Changed from the Original
+
+The original was a 2022 internship project built on the HighRadius fill-in-the-blanks template. This version:
+
+- **Model:** fixes target leakage and a wrong-encoder bug, uses an invoice-level target and a time-based split, compares models honestly against a baseline, and moves to current pandas, scikit-learn and XGBoost.
+- **Flask:** shares its feature code with the notebook (the original used a different date column in training and in production), validates input, and restricts CORS.
+- **Java:** moves from `javax` to Jakarta EE with Maven, and fixes SQL injection, connection leaks and a hardcoded database password. Customer numbers containing letters can now be stored, and an end-to-end test suite was added.
+- **React:** moves from Create React App and Material UI v4 to Vite, React 19 and MUI 7. It fixes a Predict button that sent the wrong invoices, stale search and sort requests, and an error boundary that never triggered, and adds tests.
+- **Technologies:** JSP is gone (it was listed but never used), and the Eclipse-only project files were replaced by Maven, so any IDE works.
+- **Branding and data:** removes HighRadius branding, replaces the screenshots and diagram, and adds a reproducible database setup.
+
+---
+## 📄 License
+
+MIT; see [LICENSE](LICENSE). It keeps the original copyright notice alongside the one for this rewrite.
