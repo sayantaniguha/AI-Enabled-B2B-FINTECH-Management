@@ -1,5 +1,6 @@
 package com.invoicemanager;
 
+import com.invoicemanager.db.SqlScripts;
 import org.apache.catalina.Context;
 import org.apache.catalina.Wrapper;
 import org.apache.catalina.startup.Constants;
@@ -11,13 +12,10 @@ import org.apache.tomcat.util.scan.StandardJarScanner;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.stream.Collectors;
 
 final class TestSupport {
 
@@ -26,18 +24,9 @@ final class TestSupport {
     private TestSupport() {
     }
 
-    /** Runs a .sql file statement by statement (comments stripped, split on ';'). */
+    /** Runs a .sql file with the same runner the app uses for DB_INIT_SCRIPTS. */
     static void runScript(Connection conn, Path script) throws IOException, SQLException {
-        String sql = Files.readAllLines(script, StandardCharsets.UTF_8).stream()
-                .filter(line -> !line.trim().startsWith("--"))
-                .collect(Collectors.joining("\n"));
-        try (Statement st = conn.createStatement()) {
-            for (String statement : sql.split(";\\s*(\\n|$)")) {
-                if (!statement.isBlank()) {
-                    st.execute(statement);
-                }
-            }
-        }
+        SqlScripts.run(conn, script);
     }
 
     /**
