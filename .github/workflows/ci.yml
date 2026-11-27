@@ -69,17 +69,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build and start all services
-        run: docker compose up -d --build
+      # One step per image, so a failure points straight at the service that broke
+      - name: Build database image
+        run: bash .github/scripts/run-annotated.sh "db image build failed" docker compose build --progress plain db
+      - name: Build servlet API image
+        run: bash .github/scripts/run-annotated.sh "api image build failed" docker compose build --progress plain api
+      - name: Build prediction API image
+        run: bash .github/scripts/run-annotated.sh "ml image build failed" docker compose build --progress plain ml
+      - name: Build dashboard image
+        run: bash .github/scripts/run-annotated.sh "web image build failed" docker compose build --progress plain web
+      - name: Start all services
+        run: bash .github/scripts/run-annotated.sh "docker compose up failed" docker compose up -d
       - name: Wait for the database to finish loading
         run: |
           for i in $(seq 1 60); do
             if curl -fs http://localhost:3000/hrc/api/health | grep -q '"database":"up"'; then exit 0; fi
             sleep 5
           done
-          docker compose ps
-          docker compose logs --tail=80
-          exit 1
+          bash .github/scripts/run-annotated.sh "services did not become ready" \
+            sh -c 'docker compose ps; docker compose logs --tail=15 db api web; exit 1'
       - name: Smoke-test the dashboard, servlet API and prediction API
         run: |
           set -e
