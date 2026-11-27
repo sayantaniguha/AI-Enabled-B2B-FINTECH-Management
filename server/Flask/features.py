@@ -172,9 +172,9 @@ def build_features(std: pd.DataFrame, customer_stats: pd.DataFrame) -> pd.DataFr
     X["create_to_post_days"] = (std["posting_date"] - std["baseline_create_date"]).dt.days
     X["due_month"] = std["due_in_date"].dt.month
     X["due_day"] = std["due_in_date"].dt.day
-    X["due_dayofweek"] = std["due_in_date"].dt.dayofweek
+    X["due_dayofweek"] = std["due_in_date"].dt.day_of_week
     X["post_month"] = std["posting_date"].dt.month
-    X["post_dayofweek"] = std["posting_date"].dt.dayofweek
+    X["post_dayofweek"] = std["posting_date"].dt.day_of_week
     X = X.join(customer_stats)
     return X[FEATURE_COLUMNS]
 

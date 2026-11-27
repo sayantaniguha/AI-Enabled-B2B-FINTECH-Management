@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java-api:
+    name: Java API tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server/Servlet/hrc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Run end-to-end API tests
+        run: mvn -B -ntp test
+
+  frontend:
+    name: Frontend lint, tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  prediction-api:
+    name: Prediction API tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server/Flask
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: server/Flask/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -q
+
+  docker:
+    name: Docker stack smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start all services
+        run: docker compose up -d --build
+      - name: Wait for the database to finish loading
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:3000/hrc/api/health | grep -q '"database":"up"'; then exit 0; fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --tail=80
+          exit 1
+      - name: Smoke-test the dashboard, servlet API and prediction API
+        run: |
+          set -e
+          curl -fs http://localhost:3000/ | grep -q "B2B Invoice Management"
+          count=$(curl -fs -X POST http://localhost:3000/hrc/api/CountServlet)
+          echo "invoices: $count"; test "$count" = "48839"
+          curl -fs -X POST -d "limit=5&order_by_column=due_in_date&sort_desc=true" http://localhost:3000/hrc/api/load | grep -q '"code":0'
+          curl -fs http://localhost:3000/ml/health | grep -q '"status":"ok"'
+          curl -fs -X POST http://localhost:3000/ml/predict -H "Content-Type: application/json" \
+            -d '{"sl_no":1,"business_code":"U001","cust_number":"0200769623","cust_payment_terms":"NAH4","invoice_currency":"USD","total_open_amount":54273.28,"posting_date":"2020-01-26","baseline_create_date":"2020-01-26","due_in_date":"2020-02-10"}' \
+            | tee /dev/stderr | grep -q predicted_payment_date
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
