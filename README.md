@@ -1,5 +1,7 @@
 # 🌐 AI-Enabled FinTech B2B Invoice Management Application
 
+[![CI](https://github.com/sayantaniguha/AI-Enabled-B2B-FINTECH-Management/actions/workflows/ci.yml/badge.svg)](https://github.com/sayantaniguha/AI-Enabled-B2B-FINTECH-Management/actions/workflows/ci.yml)
+
 
 ---
 ## 📇 Description
@@ -114,8 +116,10 @@ flowchart LR
 ### Testing
 
 - **JUnit 5** with embedded Tomcat and an H2 database
+- **pytest**
 - **Vitest** and **React Testing Library**
 - **ESLint**
+- **GitHub Actions** (runs every test, plus a Docker smoke test, on each push)
 
 ### Tools
 
@@ -125,6 +129,7 @@ flowchart LR
 - **Jupyter Notebook** or **VS Code**
 - **MySQL Workbench**, **SQLyog** or any other MySQL client
 - **Postman** or **curl** for trying the API
+- **Docker** and **Docker Compose**
 - **Git** and **GitHub**
 
 ---
@@ -190,9 +195,23 @@ The feature code lives in [`server/Flask/features.py`](server/Flask/features.py)
 ---
 ## 🚀 Getting Started
 
+### Easiest: Docker
+
+With [Docker](https://www.docker.com/products/docker-desktop/) installed, one command builds and starts everything: MySQL with the data loaded, the Java API, the Flask model and the dashboard.
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:3000**. The first start takes a minute or two while MySQL loads the 48,839 invoices; after that, data is kept between restarts. Stop with `Ctrl+C`, or run `docker compose down -v` to also delete the database and start fresh next time.
+
+In this setup the dashboard reaches both APIs through its own address (`/hrc` for the servlet API, `/ml` for the model), so everything works from the single port 3000. The APIs are also published directly on ports 8080 and 5000.
+
+### Without Docker
+
 You need **Python 3.11+**, **Node 20+**, **JDK 17+** and **Maven 3.9+**. The commands below run from the repository root unless a step says otherwise.
 
-### Quick start (no MySQL or Tomcat needed)
+#### Quick start (no MySQL or Tomcat needed)
 
 This runs the API on embedded Tomcat with an in-memory database preloaded with the 48,839 invoices.
 
@@ -228,7 +247,7 @@ This runs the API on embedded Tomcat with an in-memory database preloaded with t
 
 Data in the quick-start database is lost when the API stops.
 
-### With MySQL and Tomcat
+#### With MySQL and Tomcat
 
 1. Create the database and load the data:
 
@@ -286,11 +305,18 @@ Errors come back as `{"code": n, "message": "..."}` with HTTP 400 (bad input), 4
 ---
 ## 🧪 Tests
 
+GitHub Actions runs all of these automatically on every push (see the badge at the top). It also builds the Docker images, starts the whole stack and checks that the dashboard, the servlet API and the prediction API respond.
+
 ```bash
 # in server/Servlet/hrc: 16 end-to-end API tests (HTTP → servlet → database)
 mvn test
 
-# in client: 19 tests (API client, formatting, dashboard flows) and lint
+# in server/Flask: 10 prediction API tests, including a check that the API's
+# predictions match the notebook's output.csv exactly
+pip install -r requirements-dev.txt
+pytest
+
+# in client: 20 tests (API client, formatting, dashboard flows) and lint
 npm test
 npm run lint
 ```
@@ -307,11 +333,13 @@ mvn test "-Dseed.file=../../database/seed.sql" -Dseed.rows=48839
 ```
 ML Model/                 notebook, dataset (50,000 invoices), predictions for open invoices
 server/
-  Flask/                  prediction API, shared feature code, trained model
+  Flask/                  prediction API, shared feature code, trained model, tests
   Servlet/hrc/            Java API (Maven): dao, model, servlet, web; tests and DevServer in src/test
-  database/               schema.sql and build_seed.py
-client/                   React dashboard (Vite)
+  database/               schema.sql, build_seed.py, and the MySQL Docker image
+client/                   React dashboard (Vite), with its Docker image and nginx config
 docs/images/              screenshots and charts used in this README
+compose.yaml              runs the whole stack with Docker
+.github/workflows/ci.yml  automatic tests on every push
 ```
 
 ---

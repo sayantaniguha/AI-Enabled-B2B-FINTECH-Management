@@ -46,6 +46,13 @@ describe("loadInvoices", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.message).toBe("Can't reach localhost:8080. Is that server running?");
   });
+
+  it("explains a proxy error when the service behind it is down", async () => {
+    mockFetch(502, "<html>Bad Gateway</html>");
+    await expect(loadInvoices({ page: 0, pageSize: 10, orderBy: "sl_no", desc: false, filters: {} })).rejects.toThrow(
+      "The server isn't responding (HTTP 502). Is it running?",
+    );
+  });
 });
 
 describe("other endpoints", () => {

@@ -38,7 +38,8 @@ async function post(url, { form, json, signal } = {}) {
     response = await fetch(url, init);
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new ApiError(`Can't reach ${new URL(url).host}. Is that server running?`, 0);
+    // url may be relative (e.g. "/hrc/api/load" behind the Docker proxy), so resolve it first
+    throw new ApiError(`Can't reach ${new URL(url, window.location.href).host}. Is that server running?`, 0);
   }
 
   const text = await response.text();
@@ -49,7 +50,11 @@ async function post(url, { form, json, signal } = {}) {
     body = null;
   }
   if (!response.ok) {
-    throw new ApiError(body?.message || body?.error || `Request failed (HTTP ${response.status})`, response.status);
+    // 502-504 come from a proxy (like the Docker setup's nginx) when the service behind it is down
+    const fallback = [502, 503, 504].includes(response.status)
+      ? `The server isn't responding (HTTP ${response.status}). Is it running?`
+      : `Request failed (HTTP ${response.status})`;
+    throw new ApiError(body?.message || body?.error || fallback, response.status);
   }
   return body;
 }

@@ -1,0 +1,61 @@
+# The whole app with one command:   docker compose up --build
+# Then open http://localhost:3000 (first start takes a minute while MySQL loads 48,839 invoices).
+#
+#   web  - React dashboard (nginx), also proxies /hrc -> api and /ml -> ml
+#   api  - Java Servlet API on Tomcat
+#   ml   - Flask prediction API
+#   db   - MySQL with the schema and invoice data preloaded
+#
+# These demo database credentials only exist inside the Docker network;
+# override them with environment variables or a .env file if you deploy this.
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: server/database/Dockerfile
+    environment:
+      MYSQL_DATABASE: b2b_invoices
+      MYSQL_USER: ${DB_USER:-invoice}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-invoice}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      # TCP ping only succeeds once the init scripts have finished and MySQL is really up
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  api:
+    build: server/Servlet/hrc
+    environment:
+      DB_URL: jdbc:mysql://db:3306/b2b_invoices?allowPublicKeyRetrieval=true
+      DB_USER: ${DB_USER:-invoice}
+      DB_PASSWORD: ${DB_PASSWORD:-invoice}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ml:
+    build: server/Flask
+    environment:
+      ALLOWED_ORIGINS: http://localhost:3000
+    ports:
+      - "5000:5000"
+
+  web:
+    build: client
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+      - ml
+
+volumes:
+  db-data:

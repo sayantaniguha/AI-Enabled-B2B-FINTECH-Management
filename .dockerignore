@@ -1,0 +1,5 @@
+# Only the database image builds from the repository root; it needs just these files.
+*
+!ML Model/dataset.csv
+!server/database/build_seed.py
+!server/database/schema.sql
