@@ -18,6 +18,12 @@ services:
     dockerContext: .
     healthCheckPath: /hrc/api/health
     autoDeployTrigger: checksPass
+    buildFilter:  # only redeploy when the API, its data or its image changes
+      paths:
+        - server/Servlet/hrc/**
+        - server/database/**
+        - deploy/**
+        - ML Model/dataset.csv
     envVars:
       - key: PORT
         value: "8080"
@@ -34,6 +40,9 @@ services:
     dockerContext: ./server/Flask
     healthCheckPath: /health
     autoDeployTrigger: checksPass
+    buildFilter:  # only redeploy when the prediction API or its model changes
+      paths:
+        - server/Flask/**
     envVars:
       - key: PORT
         value: "5000"
@@ -46,7 +55,7 @@ services:
   - type: web
     name: sayantaniguha-invoices
     runtime: static
-    rootDir: client
+    rootDir: client  # Render only rebuilds the site when files under client/ change
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     autoDeployTrigger: checksPass

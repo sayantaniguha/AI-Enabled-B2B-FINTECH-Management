@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/sayantaniguha/AI-Enabled-B2B-FINTECH-Management/actions/workflows/ci.yml/badge.svg)](https://github.com/sayantaniguha/AI-Enabled-B2B-FINTECH-Management/actions/workflows/ci.yml)
 
+**🔗 Live demo: [sayantaniguha-invoices.onrender.com](https://sayantaniguha-invoices.onrender.com)**: runs on free hosting, so the first visit after a quiet spell takes about a minute while the servers wake up. Changes made in the demo reset when it restarts.
+
 ---
 ## 📇 Description
 
