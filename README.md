@@ -124,6 +124,7 @@ flowchart LR
 - **npm** (frontend build)
 - **Jupyter Notebook** or **VS Code**
 - **Docker** and **Docker Compose**
+- **Render** (live demo hosting)
 - **Git** and **GitHub**
 
 ---
@@ -272,7 +273,7 @@ Data in the quick-start database is lost when the API stops.
 2. Choose **New → Blueprint**, pick this repository, and click **Deploy Blueprint**.
 3. When all three services are live, open the dashboard's URL.
 
-If Render adds a suffix to a service's URL because the name is taken, update the four URLs in `render.yaml` to match and push. Render redeploys automatically after every push whose tests pass.
+If Render adds a suffix to a service's URL because the name is taken, update the four URLs in `render.yaml` to match and push. After that, Render redeploys a service automatically whenever a push changes that service's code and the tests pass.
 
 Free services sleep after 15 minutes without visits, so the first visit after a quiet spell takes about a minute while the servers wake up; the dashboard says so while it waits.
 
@@ -362,6 +363,7 @@ The original was a 2022 internship project built on the HighRadius fill-in-the-b
 - **Java:** moves from `javax` to Jakarta EE with Maven, and fixes SQL injection, connection leaks and a hardcoded database password. Customer numbers containing letters can now be stored, and an end-to-end test suite was added.
 - **React:** moves from Create React App and Material UI v4 to Vite, React 19 and MUI 7. It fixes a Predict button that sent the wrong invoices, stale search and sort requests, and an error boundary that never triggered, and adds tests.
 - **Technologies:** JSP is gone (it was listed but never used), and the Eclipse-only project files were replaced by Maven, so any IDE works.
+- **Delivery:** adds automated tests on every push (GitHub Actions), a one-command Docker setup, and a live demo.
 - **Branding and data:** removes HighRadius branding, replaces the screenshots and diagram, and adds a reproducible database setup.
 
 ---
