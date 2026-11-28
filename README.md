@@ -46,11 +46,32 @@ A few terms used throughout this project:
 
 ```mermaid
 flowchart LR
-    UI["React dashboard<br/>(Vite, MUI)"] -- "form POST /hrc/api/*" --> API["Java Servlet API<br/>(Tomcat 10.1+)"]
-    API -- "JDBC via HikariCP" --> DB[("MySQL 8")]
-    UI -- "JSON POST /predict" --> ML["Flask prediction API"]
-    ML -. "loads" .-> MODEL[["payment_delay_model.joblib"]]
-    NB["Jupyter notebook"] -. "trains" .-> MODEL
+    CSV[("dataset.csv<br/>50,000 invoices")]
+
+    subgraph training["Training (run once, or to retrain)"]
+        NB["Jupyter notebook"]
+        MODEL[["payment_delay_model.joblib<br/>model + customer history"]]
+    end
+
+    subgraph app["The app"]
+        UI["React dashboard<br/>(Vite, MUI)"]
+        API["Java Servlet API<br/>(Tomcat 10.1+)"]
+        DB[("MySQL 8")]
+        ML["Flask prediction API"]
+        FEAT{{"features.py<br/>shared feature code"}}
+    end
+
+    CSV --> NB
+    CSV -- "build_seed.py" --> DB
+    NB -- "trains and saves" --> MODEL
+    MODEL -. "loaded at startup" .-> ML
+    NB -. "imports" .-> FEAT
+    ML -. "imports" .-> FEAT
+
+    UI -- "load, search,<br/>add, edit, delete" --> API
+    UI -- "Predict:<br/>selected invoices" --> ML
+    UI -- "save predicted<br/>date + bucket" --> API
+    API -- "JDBC via HikariCP" --> DB
 ```
 
 ### How it works
